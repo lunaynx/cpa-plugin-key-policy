@@ -140,6 +140,12 @@ func (a *App) authenticate(raw []byte) ([]byte, error) {
 		return nil, err
 	}
 	decision := a.store.Authenticate(req.Method, req.Path, req.Headers, req.Query, req.Body)
+	if decision.RateLimited || decision.CostLimited {
+		return OKEnvelope(FrontendAuthResponse{
+			DenyStatusCode: http.StatusTooManyRequests,
+			DenyMessage:    "cpa-key-policy: " + decision.Reason,
+		})
+	}
 	if !decision.Known || !decision.Allowed {
 		return OKEnvelope(FrontendAuthResponse{Authenticated: false})
 	}

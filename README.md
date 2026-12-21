@@ -237,7 +237,7 @@ curl -X POST "$CPA/v0/management/plugins/cpa-key-policy/aliases" \
 |------|--------|
 | Known key + allowed alias | Auth OK → route → optional group filter → upstream |
 | Known key + unknown model | Auth rejected |
-| RPM / budget exceeded | Rejected |
+| RPM / budget exceeded | `429` with the reason (`401` on CPA older than v8.0.39) |
 | Group set, no matching auth file | `auth_not_found` / unavailable (no cross-tier leak) |
 | Unknown key | Plugin declines; CPA may try native `api-keys` |
 | Non-stream chat response | Top-level `model` rewritten to alias |

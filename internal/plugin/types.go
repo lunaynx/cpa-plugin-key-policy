@@ -111,6 +111,10 @@ type FrontendAuthResponse struct {
 	Authenticated bool              `json:"Authenticated"`
 	Principal     string            `json:"Principal,omitempty"`
 	Metadata      map[string]string `json:"Metadata,omitempty"`
+	// Setting either deny field rejects the request outright instead of letting
+	// the host try other auth providers and report "Invalid API key".
+	DenyStatusCode int    `json:"DenyStatusCode,omitempty"`
+	DenyMessage    string `json:"DenyMessage,omitempty"`
 }
 
 type ModelRouteRequest struct {

@@ -224,7 +224,7 @@ curl -X POST "$CPA/v0/management/plugins/cpa-key-policy/aliases" \
 |------|------|
 | 认识的 key + 允许的别名 | 鉴权通过 → 路由 → 可选 group 过滤 → 上游 |
 | 不允许的模型名 | 鉴权失败 |
-| 超 RPM / 额度 | 拒绝 |
+| 超 RPM / 额度 | 返回 `429` 及原因（CPA 低于 v8.0.39 时为 `401`） |
 | 写了 group 但组内无可用凭证 | `auth_not_found` / 不可用（不串档） |
 | 不认识的 key | 插件放弃，CPA 可尝试原生 `api-keys` |
 | 非流式对话响应 | 顶层 `model` 改回别名 |

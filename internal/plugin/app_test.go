@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cpa-key-policy/internal/policy"
@@ -122,6 +123,58 @@ func TestAppModelsEndpointDenied(t *testing.T) {
 	if authResp.Authenticated {
 		t.Fatalf("auth response = %+v, want denied", authResp)
 	}
+}
+
+func TestAppLimitDenialsReturn429(t *testing.T) {
+	authenticate := func(t *testing.T, app *App, plain string) FrontendAuthResponse {
+		t.Helper()
+		req, _ := json.Marshal(FrontendAuthRequest{
+			Method:  "POST",
+			Path:    "/v1/responses",
+			Headers: http.Header{"Authorization": {"Bearer " + plain}},
+			Body:    []byte(`{"model":"fast"}`),
+		})
+		raw, err := app.HandleMethod(MethodFrontendAuthAuthenticate, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var env Envelope
+		if err := json.Unmarshal(raw, &env); err != nil {
+			t.Fatal(err)
+		}
+		var resp FrontendAuthResponse
+		if err := json.Unmarshal(env.Result, &resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	assertDenied := func(t *testing.T, resp FrontendAuthResponse, reason string) {
+		t.Helper()
+		if resp.Authenticated || resp.DenyStatusCode != http.StatusTooManyRequests || !strings.Contains(resp.DenyMessage, reason) {
+			t.Fatalf("auth response = %+v, want 429 %s", resp, reason)
+		}
+	}
+
+	t.Run("rpm", func(t *testing.T) {
+		app, plain := configureTestApp(t)
+		for range 60 {
+			if resp := authenticate(t, app, plain); !resp.Authenticated {
+				t.Fatalf("auth response = %+v, want allowed", resp)
+			}
+		}
+		assertDenied(t, authenticate(t, app, plain), "rpm_exceeded")
+	})
+	t.Run("budget", func(t *testing.T) {
+		app, plain := configurePricedApp(t)
+		app.Store().RecordUsage("priced", "fast", "", false, policy.UsageDetail{InputTokens: 1_000_000})
+		assertDenied(t, authenticate(t, app, plain), "daily_exceeded")
+	})
+	t.Run("unknown key is left to other providers", func(t *testing.T) {
+		app, _ := configureTestApp(t)
+		if resp := authenticate(t, app, "sk-native"); resp.Authenticated || resp.DenyStatusCode != 0 || resp.DenyMessage != "" {
+			t.Fatalf("auth response = %+v, want unhandled", resp)
+		}
+	})
 }
 
 func TestAppResponseInterceptorRewritesModel(t *testing.T) {
